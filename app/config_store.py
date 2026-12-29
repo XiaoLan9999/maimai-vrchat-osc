@@ -150,10 +150,14 @@ def normalize_config(value):
 
 def load_config(path=None):
     destination = path or default_config_path()
-    if not os.path.isfile(destination):
+    try:
+        with open(destination, encoding="utf-8-sig") as source:
+            data = json.load(source)
+    except FileNotFoundError:
         return dict(DEFAULT_CONFIG)
-    with open(destination, encoding="utf-8-sig") as source:
-        return normalize_config(json.load(source))
+    if not isinstance(data, dict):
+        raise ValueError("Expected a settings object")
+    return normalize_config(data)
 
 
 def save_config(config, path=None):

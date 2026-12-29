@@ -7,9 +7,9 @@ import sys
 import tkinter as tk
 from tkinter import messagebox
 
-from config_store import DEFAULT_CONFIG, app_data_dir, load_config
+from config_store import app_data_dir, default_config_path, load_config
 from gui import App
-from i18n import tr
+from i18n import DEFAULT_LANGUAGE, tr
 
 
 def resource_root():
@@ -26,8 +26,19 @@ def main():
     try:
         config = load_config()
     except Exception:
-        logging.exception("Failed to load config; defaults are in use")
-        config = dict(DEFAULT_CONFIG)
+        # Constructing App schedules both automatic saving and OSC startup.
+        logging.exception("Cannot load settings; startup cancelled")
+        notice = tk.Tk()
+        notice.withdraw()
+        try:
+            messagebox.showerror(
+                tr(DEFAULT_LANGUAGE, "dialog.invalid_config"),
+                tr(DEFAULT_LANGUAGE, "dialog.repair_config", path=default_config_path()),
+                parent=notice,
+            )
+        finally:
+            notice.destroy()
+        return
     language = config.get("language", "zh-CN")
     mutex = None
     if os.name == "nt":

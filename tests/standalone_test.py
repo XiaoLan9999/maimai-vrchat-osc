@@ -362,6 +362,25 @@ def test_bridge_coexistence():
         assert (package / "Mods" / "XiaoLanMaiBrdge.dll").read_bytes() == installed
         assert not result["backup"], result
 
+        # A legacy file must not make an already compatible build replaceable.
+        marker = package / "XiaoLanMaiBrdge.dghub.json"
+        original_marker = marker.read_bytes()
+        legacy = package / "Mods" / "MaiDGBridge.dll"
+        legacy.write_bytes(b"old bridge")
+        for running in ([str(package)], []):
+            cleaned = ensure_bridge_installed(
+                str(resource), str(package), auto_detect=False, running_packages=running
+            )
+            assert (package / "Mods" / "XiaoLanMaiBrdge.dll").read_bytes() == installed
+            assert marker.read_bytes() == original_marker
+            assert legacy.exists() == bool(running)
+        assert cleaned["state"] == "ok"
+        assert (pathlib.Path(cleaned["backup"]) / "Mods" / legacy.name).read_bytes() == b"old bridge"
+        again = ensure_bridge_installed(
+            str(resource), str(package), auto_detect=False, running_packages=[]
+        )
+        assert again["state"] == "ok" and not again["backup"]
+
 
 def test_bridge_inspection():
     with tempfile.TemporaryDirectory() as temporary:
