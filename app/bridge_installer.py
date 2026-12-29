@@ -462,10 +462,8 @@ def ensure_bridge_installed(
     destination_hash = _sha256(dll_destination) if os.path.isfile(dll_destination) else ""
     legacy_present = any(os.path.isfile(path) for path in _legacy_paths(package))
 
-    if (
-        destination_hash == payload_hash
-        or _compatible_installed_build(package, descriptor, destination_hash)
-    ) and not legacy_present:
+    compatible_build = _compatible_installed_build(package, descriptor, destination_hash)
+    if (destination_hash == payload_hash or compatible_build) and not legacy_present:
         if not os.path.isfile(ini_destination) and auto_install:
             try:
                 _atomic_copy(payload_ini, ini_destination)
@@ -519,11 +517,14 @@ def ensure_bridge_installed(
     backup = ""
     try:
         backup = _backup_existing(package)
-        _atomic_copy(payload_dll, dll_destination)
+        # Cleanup of legacy files is independent from replacing the active build.
+        if not compatible_build:
+            _atomic_copy(payload_dll, dll_destination)
         if not os.path.isfile(ini_destination):
             legacy_ini = os.path.join(package, LEGACY_INI_NAME)
             _atomic_copy(legacy_ini if os.path.isfile(legacy_ini) else payload_ini, ini_destination)
-        _write_marker(package, descriptor, payload_hash, backup)
+        if not compatible_build:
+            _write_marker(package, descriptor, payload_hash, backup)
         _remove_legacy_install(package)
     except OSError as exc:
         return _result(
